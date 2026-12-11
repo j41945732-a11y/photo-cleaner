@@ -5,7 +5,7 @@
   var MB = 1024 * 1024;
   var THUMB_MAX = 640;           // 썸네일 긴 변(px) — 아이폰 메모리 보호
   var MAX_ITEMS = 1500;          // 한 번에 다루는 최대 항목 수
-  var SIM_HAMMING = 9;           // dHash 유사 판정 (64비트 중 다른 비트 수)
+  var SIM_HAMMING = 8;           // dHash 유사 판정 (64비트 중 다른 비트 수)
   var SIM_WINDOW_MS = 3 * 60 * 1000;
 
   /* ---------------- helpers ---------------- */
@@ -320,7 +320,8 @@
   }
 
   function clusterSimilar(items) {
-    var pool = items.filter(function (it) { return it.hash && !it.isVideo; })
+    // 연사·중복 후보: 해시가 있는 사진만, 스크린샷은 제외(연사가 아님)
+    var pool = items.filter(function (it) { return it.hash && !it.isVideo && !it.shot; })
       .sort(function (a, b) { return a.date - b.date; });
     var groups = [];
     for (var i = 0; i < pool.length; i++) {
@@ -330,6 +331,10 @@
         var grp = groups[g];
         var last = grp.items[grp.items.length - 1];
         if (Math.abs(it.date - last.date) > SIM_WINDOW_MS) continue;
+        // 사진 비율이 비슷해야 같은 장면의 연사로 본다
+        var arA = it.w && it.h ? it.w / it.h : 0;
+        var arB = last.w && last.h ? last.w / last.h : 0;
+        if (arA && arB && Math.abs(arA - arB) > Math.max(arA, arB) * 0.06) continue;
         var minD = 65;
         for (var k = 0; k < grp.items.length; k++) {
           var d = hamming(grp.items[k].hash, it.hash);
