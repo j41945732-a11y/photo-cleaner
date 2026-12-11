@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="사진첩 정리함">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="아이폰 사진첩을 자동으로 분류하고, 스와이프로 정리한 뒤, 아이폰 단축어로 한 번에 지우는 웹앱. 사진은 기기 밖으로 전송되지 않습니다.">
+<title>내 사진첩 정리함</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Crect x='13' y='18' width='38' height='28' rx='5' fill='none' stroke='%233b82f6' stroke-width='4'/%3E%3Ccircle cx='24' cy='28' r='3' fill='%23facc15'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ===== STEP 1 · 자동 분류 대시보드 ===== -->
+  <section class="screen on" id="scr-home">
+    <p class="eyebrow">STEP 1 · 자동 분류</p>
+    <h1>내 사진첩 정리함</h1>
+    <p class="sub">아이폰에서 사진·영상을 고르면 자동으로 묶어드려요</p>
+
+    <button class="btn btn-primary btn-pick" id="btn-pick" type="button">
+      <span class="plus">＋</span> 사진첩에서 불러오기
+    </button>
+    <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+
+    <div class="scan" id="scan-box" hidden>
+      <div class="scan-top"><span id="scan-label">사진 분석 중…</span><strong id="scan-num">0 / 0</strong></div>
+      <div class="progress"><i id="scan-bar"></i></div>
+      <p class="scan-note">썸네일을 만드는 중이에요. 창을 닫지 마세요.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><strong id="stat-count">0장</strong><span>불러온 항목</span></div>
+      <div class="stat"><strong id="stat-size">0 MB</strong><span>정리 가능 용량</span></div>
+    </div>
+
+    <ul class="cats" id="cat-list">
+      <li>
+        <button class="cat" type="button" data-cat="shot" disabled>
+          <span class="ic ic-shot">▣</span>
+          <span class="ct"><strong>스크린샷</strong><em>캡처 화면 자동 분류</em></span>
+          <span class="badge" id="badge-shot">0장 ›</span>
+        </button>
+      </li>
+      <li>
+        <button class="cat" type="button" data-cat="video" disabled>
+          <span class="ic ic-video">▶</span>
+          <span class="ct"><strong>용량 큰 동영상</strong><em>100MB 이상 먼저 보기</em></span>
+          <span class="badge" id="badge-video">0개 ›</span>
+        </button>
+      </li>
+      <li>
+        <button class="cat" type="button" data-cat="burst" disabled>
+          <span class="ic ic-burst">≋</span>
+          <span class="ct"><strong>비슷한 연사 사진</strong><em>같은 날 비슷한 컷 묶음</em></span>
+          <span class="badge" id="badge-burst">0묶음 ›</span>
+        </button>
+      </li>
+      <li>
+        <button class="cat" type="button" data-cat="month" disabled>
+          <span class="ic ic-month">▤</span>
+          <span class="ct"><strong>월별 전체 보기</strong><em id="month-range">날짜별로 모아 보기</em></span>
+          <span class="badge" id="badge-month">전체 ›</span>
+        </button>
+      </li>
+    </ul>
+
+    <button class="btn btn-ghost" id="btn-start-all" type="button" hidden>스와이프로 전체 정리 시작</button>
+    <p class="hint-line">사진은 기기 밖으로 나가지 않아요 · 100% 브라우저에서만 처리</p>
+    <p class="hint-line tiny">아이폰 사진첩에서 고르는 팁: 불러오기 → 앨범 → <b>모든 사진</b> → 오른쪽 위 <b>선택</b></p>
+  </section>
+
+  <!-- ===== STEP 1-b · 분류 상세 목록 ===== -->
+  <section class="screen" id="scr-list">
+    <div class="screen-head">
+      <button class="icon-btn" type="button" data-go="home" aria-label="뒤로">←</button>
+      <div class="head-txt">
+        <p class="eyebrow" id="list-eyebrow">분류</p>
+        <h2 id="list-title">스크린샷</h2>
+      </div>
+    </div>
+    <p class="sub" id="list-sub"></p>
+    <div class="grid" id="list-grid"></div>
+    <div class="stack">
+      <button class="btn btn-primary" id="btn-list-swipe" type="button">이 목록 스와이프로 정리</button>
+      <button class="btn btn-ghost" id="btn-list-mark" type="button">선택한 항목을 지울 후보로</button>
+    </div>
+  </section>
+
+  <!-- ===== STEP 2 · 스와이프 정리 ===== -->
+  <section class="screen" id="scr-swipe">
+    <div class="swipe-head">
+      <button class="icon-btn" type="button" data-go="home" aria-label="뒤로">←</button>
+      <div class="head-txt">
+        <p class="eyebrow">STEP 2 · 스와이프 정리</p>
+        <h2>빠르게 고르기</h2>
+      </div>
+    </div>
+    <div class="swipe-sub">
+      <strong id="swipe-count">0 / 0</strong>
+      <span id="swipe-scope">전체 정리</span>
+    </div>
+    <div class="progress"><i id="swipe-progress"></i></div>
+    <div class="deck" id="deck"></div>
+    <div class="hints">
+      <span>← 왼쪽: 지우기</span>
+      <span>오른쪽: 남기기 →</span>
+    </div>
+    <div class="actions">
+      <button class="act act-undo" id="btn-undo" type="button" aria-label="되돌리기">↺</button>
+      <button class="act act-del" id="btn-del" type="button" aria-label="지울 후보">✕</button>
+      <button class="act act-keep" id="btn-keep" type="button" aria-label="남기기">♥</button>
+      <button class="act act-star" id="btn-star" type="button" aria-label="보관">★</button>
+    </div>
+    <button class="btn btn-ghost" id="btn-to-result" type="button">결과 보기</button>
+  </section>
+
+  <!-- ===== STEP 3 · 결과 & 내보내기 ===== -->
+  <section class="screen" id="scr-result">
+    <p class="eyebrow">STEP 3 · 결과 &amp; 내보내기</p>
+    <h2>정리 완료!</h2>
+    <p class="sub">지울 목록을 확인하고 사진 앱에서 한 번에 지우세요</p>
+
+    <div class="sumcard">
+      <span>지우기로 고른 항목</span>
+      <strong id="res-sum">0장 · 0 MB 절약</strong>
+      <em id="res-sub">남기기 0장 · 보관 0장</em>
+    </div>
+
+    <p class="grid-label">지울 후보 <span class="tiny">(누르면 목록에서 빼요)</span></p>
+    <div class="grid" id="res-grid"></div>
+
+    <div class="stack">
+      <button class="btn btn-danger" id="btn-copy" type="button">📋 지울 파일명·날짜 목록 복사</button>
+      <button class="btn btn-ghost" id="btn-shortcut" type="button">⚡ 아이폰 단축어로 한 번에 지우기</button>
+      <button class="btn btn-ghost" id="btn-zip" type="button">📦 남길 사진만 ZIP으로 묶기</button>
+      <button class="btn btn-ghost" id="btn-restart" type="button">사진 더 불러오기</button>
+    </div>
+    <p class="hint-line tiny">삭제는 되돌릴 수 없어요. 지운 사진은 사진 앱의 <b>최근 삭제된 항목</b>에서 30일간 되살릴 수 있어요.</p>
+  </section>
+
+  <!-- ===== 단축어 안내 모달 ===== -->
+  <div class="modal" id="modal-shortcut" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+      <button class="sheet-x" id="shortcut-close" type="button" aria-label="닫기">✕</button>
+      <p class="eyebrow">한 번만 만들면 계속 써요</p>
+      <h3 id="shortcut-title">「사진정리삭제」 단축어 만들기</h3>
+      <ol class="steps">
+        <li><b>단축어 앱</b> → 오른쪽 위 <b>+</b> → 이름을 <code>사진정리삭제</code>로</li>
+        <li><b>클립보드 가져오기</b> 동작 추가 <span class="tiny">(검색: 클립보드)</span></li>
+        <li><b>텍스트 분할</b> 동작 추가 → 구분 기호: <b>줄바꿈</b></li>
+        <li><b>각 항목에 대해 반복</b> 추가 → 안에 <b>사진 찾기</b>(이름 = 반복 항목) → <b>사진 삭제</b></li>
+      </ol>
+      <p class="tiny note">지금 <b>지울 파일명 N개</b>를 클립보드에 복사했어요. 단축어를 만든 뒤 아래 버튼을 누르면 바로 실행됩니다.</p>
+      <p class="tiny note">아이폰 <b>사진 찾기</b>는 이름 검색이 안 되는 버전이 있어요. 그럴 땐 복사한 목록을 보며 사진 앱에서 직접 골라 지우는 게 가장 확실해요.</p>
+      <button class="btn btn-primary" id="btn-run-shortcut" type="button">사진정리삭제 실행하기</button>
+    </div>
+  </div>
+
+  <!-- ===== ZIP 선택 모달 ===== -->
+  <div class="modal" id="modal-zip" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="zip-title">
+      <button class="sheet-x" id="zip-close" type="button" aria-label="닫기">✕</button>
+      <p class="eyebrow">남길 것만 묶기</p>
+      <h3 id="zip-title">ZIP으로 묶을까요?</h3>
+      <p class="tiny note" id="zip-note">남기기·보관으로 고른 사진을 ZIP 파일로 만들어 아이폰 '파일' 앱에 저장해요.</p>
+      <button class="btn btn-primary" id="btn-zip-photos" type="button">사진만 ZIP (빠름)</button>
+      <button class="btn btn-ghost" id="btn-zip-all" type="button">사진 + 동영상 ZIP</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
