@@ -5,7 +5,7 @@
   var MB = 1024 * 1024;
   var THUMB_MAX = 640;           // 썸네일 긴 변(px) — 아이폰 메모리 보호
   var MAX_ITEMS = 1500;          // 한 번에 다루는 최대 항목 수
-  var SIM_HAMMING = 8;           // dHash 유사 판정 (64비트 중 다른 비트 수)
+  var SIM_HAMMING = 12;          // dHash 유사 판정 (64비트 중 다른 비트 수)
   var SIM_WINDOW_MS = 3 * 60 * 1000;
 
   /* ---------------- helpers ---------------- */
@@ -175,6 +175,7 @@
   function lumAt(data, i) { return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; }
 
   function dHashFromSource(source) {
+    var out = { dh: null, ah: null };
     try {
       var c = document.createElement('canvas');
       c.width = 9; c.height = 8;
@@ -189,8 +190,23 @@
           bits += (l > r ? '1' : '0');
         }
       }
-      return bits;
-    } catch (e) { return null; }
+      out.dh = bits;
+      c.width = 8; c.height = 8;
+      g.drawImage(source, 0, 0, 8, 8);
+      var d2 = g.getImageData(0, 0, 8, 8).data;
+      var vals = [], sum = 0;
+      for (var i = 0; i < 64; i++) {
+        var v = lumAt(d2, i * 4);
+        vals.push(v);
+        sum += v;
+      }
+      var mean = sum / 64;
+      var abits = '';
+      for (var j = 0; j < 64; j++) abits += (vals[j] > mean ? '1' : '0');
+      out.ah = abits;
+      c.width = 1; c.height = 1;
+    } catch (e) { /* 해시를 못 만들면 null (연사 묶음에서만 제외) */ }
+    return out;
   }
 
   function hamming(a, b) {
@@ -211,7 +227,7 @@
         try { URL.revokeObjectURL(url); } catch (e) {}
         resolve(res);
       }
-      var timer = setTimeout(function () { finish({ thumb: null, w: 0, h: 0, hash: null }); }, 20000);
+      var timer = setTimeout(function () { finish({ thumb: null, w: 0, h: 0, hash: null, ahash: null }); }, 20000);
       img.onload = function () {
         try {
           var w = img.naturalWidth || img.width;
@@ -228,13 +244,13 @@
           var hash = dHashFromSource(img);
           c.width = 1; c.height = 1;   // 캔버스 메모리 바로 해제
           clearTimeout(timer);
-          finish({ thumb: thumb, w: w, h: h, hash: hash });
+          finish({ thumb: thumb, w: w, h: h, hash: hash.dh, ahash: hash.ah });
         } catch (e) {
           clearTimeout(timer);
-          finish({ thumb: null, w: 0, h: 0, hash: null });
+          finish({ thumb: null, w: 0, h: 0, hash: null, ahash: null });
         }
       };
-      img.onerror = function () { clearTimeout(timer); finish({ thumb: null, w: 0, h: 0, hash: null }); };
+      img.onerror = function () { clearTimeout(timer); finish({ thumb: null, w: 0, h: 0, hash: null, ahash: null }); };
       img.src = url;
     });
   }
@@ -319,6 +335,13 @@
     return ratio >= 1.75 && ratio <= 2.4 && long >= 700;
   }
 
+  function similarEnough(a, b) {
+    if (!a.hash || !b.hash) return false;
+    if (hamming(a.hash, b.hash) > SIM_HAMMING) return false;
+    if (a.ahash && b.ahash && hamming(a.ahash, b.ahash) > 8) return false;
+    return true;
+  }
+
   function clusterSimilar(items) {
     // 연사·중복 후보: 해시가 있는 사진만, 스크린샷은 제외(연사가 아님)
     var pool = items.filter(function (it) { return it.hash && !it.isVideo && !it.shot; })
@@ -335,12 +358,11 @@
         var arA = it.w && it.h ? it.w / it.h : 0;
         var arB = last.w && last.h ? last.w / last.h : 0;
         if (arA && arB && Math.abs(arA - arB) > Math.max(arA, arB) * 0.06) continue;
-        var minD = 65;
+        var hit = false;
         for (var k = 0; k < grp.items.length; k++) {
-          var d = hamming(grp.items[k].hash, it.hash);
-          if (d < minD) minD = d;
+          if (similarEnough(grp.items[k], it)) { hit = true; break; }
         }
-        if (minD <= SIM_HAMMING) {
+        if (hit) {
           grp.items.push(it);
           it.burstGroup = grp.idx;
           placed = true;
@@ -1024,7 +1046,7 @@
         isVideo: isVideo,
         date: f.lastModified || Date.now(),
         dateSrc: 'file',
-        thumb: null, w: 0, h: 0, hash: null, duration: null,
+        thumb: null, w: 0, h: 0, hash: null, ahash: null, duration: null,
         decision: null, burstGroup: -1, shot: false
       };
 
@@ -1037,6 +1059,7 @@
         item.w = info.w || 0;
         item.h = info.h || 0;
         item.hash = info.hash || null;
+        item.ahash = info.ahash || null;
         item.duration = info.duration || null;
         if (exifDate && Math.abs(exifDate - Date.now()) < 1000 * 60 * 60 * 24 * 4000) {
           item.date = exifDate;
@@ -1252,6 +1275,7 @@
     buildZip: buildZip,
     crc32: crc32,
     hamming: hamming,
+    similarEnough: similarEnough,
     clusterSimilar: clusterSimilar,
     detectScreenshot: detectScreenshot,
     recompute: recompute,
