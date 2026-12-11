@@ -1134,6 +1134,7 @@
       state.listSel = {};
       $$('#list-grid .tile').forEach(function (b) {
         b.classList.remove('sel');
+        b.setAttribute('aria-pressed', 'false');
         var c = $('.tcheck', b); if (c) c.textContent = '';
       });
       toast(n + '장을 지울 후보로 담았어요', 2000);
