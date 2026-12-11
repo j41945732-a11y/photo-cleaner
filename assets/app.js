@@ -1110,12 +1110,18 @@
       if (head) { toggleGroup(head); return; }
       var tile = e.target.closest('.tile');
       if (!tile) return;
-      if (tile.dataset.restore) {
-        var it = state.items.filter(function (x) { return x.id === tile.dataset.id; })[0];
-        if (it) { it.decision = null; renderResult(); toast('목록에서 뺐어요 · ' + it.name, 1500); }
-        return;
-      }
       toggleTile(tile);
+    });
+
+    // 결과 화면: 지울 후보를 누르면 목록에서 뺀다(되살리기)
+    $('#res-grid').addEventListener('click', function (e) {
+      var tile = e.target.closest('.tile');
+      if (!tile) return;
+      var it = state.items.filter(function (x) { return x.id === tile.dataset.id; })[0];
+      if (!it) return;
+      it.decision = null;
+      renderResult();
+      toast('목록에서 뺐어요 · ' + it.name, 1500);
     });
 
     $('#btn-list-swipe').addEventListener('click', function () {
